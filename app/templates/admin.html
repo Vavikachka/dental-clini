@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Админ-панель{% endblock %}
+{% block content %}
+<h2 class="mb-4">Админ-панель</h2>
+
+<h3>Врачи</h3>
+<table class="table">
+    <thead>
+        <tr><th>ID</th><th>Имя</th><th>Специализация</th><th>Действия</th></tr>
+    </thead>
+    <tbody>
+        {% for doctor in doctors %}
+        <tr>
+            <td>{{ doctor.id }}</td>
+            <td>{{ doctor.name }}</td>
+            <td>{{ doctor.specialty }}</td>
+            <td><button class="btn btn-danger btn-sm" onclick="deleteDoctor({{ doctor.id }})">Удалить</button></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<h3>Добавить врача</h3>
+<form id="addDoctorForm">
+    <input type="text" id="name" placeholder="Имя" class="form-control mb-2">
+    <input type="text" id="specialty" placeholder="Специализация" class="form-control mb-2">
+    <button type="submit" class="btn btn-primary">Добавить</button>
+</form>
+
+<script>
+    const token = localStorage.getItem('token');
+
+    document.getElementById('addDoctorForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('name').value;
+        const specialty = document.getElementById('specialty').value;
+
+        await fetch('/admin/doctors', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`},
+            body: JSON.stringify({name, specialty})
+        });
+        location.reload();
+    });
+
+    async function deleteDoctor(id) {
+        await fetch(`/admin/doctors/${id}`, {
+            method: 'DELETE',
+            headers: {'Authorization': `Bearer ${token}`}
+        });
+        location.reload();
+    }
+</script>
+{% endblock %}

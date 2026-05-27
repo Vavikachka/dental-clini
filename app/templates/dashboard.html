@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Личный кабинет{% endblock %}
+{% block content %}
+<h2 class="mb-4">Личный кабинет</h2>
+
+<div id="userInfo"></div>
+
+<h3>Мои записи</h3>
+<div id="appointmentsList">Загрузка...</div>
+
+<h3 class="mt-4">Свободные слоты для записи</h3>
+<div id="freeSlotsList">Загрузка...</div>
+
+<script>
+    // Берём токен из URL, если он там есть
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlToken = urlParams.get('token');
+    if (urlToken) {
+        localStorage.setItem('access_token', urlToken);
+    }
+
+    const token = localStorage.getItem('access_token');
+
+    if (!token) {
+        window.location.href = '/login';
+    }
+
+    async function loadData() {
+        // Загружаем профиль
+        const profileRes = await fetch('/profile', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (profileRes.ok) {
+            const user = await profileRes.json();
+            document.getElementById('userInfo').innerHTML = `
+                <div class="alert alert-success">
+                    <strong>Добро пожаловать, ${user.email}!</strong><br>
+                    Ваша роль: ${user.role}
+                </div>
+            `;
+        } else if (profileRes.status === 401) {
+            window.location.href = '/login';
+            return;
+        }
+
+        // Загружаем записи пользователя
+        const appointmentsRes = await fetch('/appointments/my', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (appointmentsRes.ok) {
+            const appointments = await appointmentsRes.json();
+            if (appointments.length === 0) {
+                document.getElementById('appointmentsList').innerHTML = '<p>У вас пока нет записей</p>';
+            } else {
+                let html = '<ul class="list-group">';
+                for (const app of appointments) {
+                    html += `<li class="list-group-item">Запись #${app.id} (слот ${app.schedule_id})</li>`;
+                }
+                html += '</ul>';
+                document.getElementById('appointmentsList').innerHTML = html;
+            }
+        }
+
+        // Загружаем свободные слоты
+        const slotsRes = await fetch('/appointments/free-slots', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (slotsRes.ok) {
+            const slots = await slotsRes.json();
+            if (slots.length === 0) {
+                document.getElementById('freeSlotsList').innerHTML = '<p>Нет свободных слотов</p>';
+            } else {
+                let html = '<ul class="list-group">';
+                for (const slot of slots) {
+                    html += `
+                        <li class="list-group-item">
+                            <strong>Слот #${slot.id}</strong> |
+                            Врач ID: ${slot.doctor_id} |
+                            Время: ${slot.slot_time}
+                            <button class="btn btn-sm btn-success float-end" onclick="bookSlot(${slot.id})">ЗАПИСАТЬСЯ</button>
+                        </li>
+                    `;
+                }
+                html += '</ul>';
+                document.getElementById('freeSlotsList').innerHTML = html;
+            }
+        }
+    }
+
+    async function bookSlot(scheduleId) {
+        const response = await fetch(`/appointments/${scheduleId}`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (response.ok) {
+            alert('✅ Вы успешно записаны!');
+            loadData(); // обновляем страницу
+        } else {
+            const error = await response.json();
+            alert('❌ Ошибка: ' + (error.detail || 'Не удалось записаться'));
+        }
+    }
+
+    loadData();
+</script>
+{% endblock %}
